@@ -1,0 +1,175 @@
+fuzzy:
+  scaled_range:
+    min: -3.0
+    max: 3.0
+
+  labels:
+    - NB
+    - NS
+    - Z
+    - PS
+    - PB
+
+  input_membership:
+    NB:
+      left: -3.0
+      peak: -2.0
+      right: -1.0
+
+    NS:
+      left: -2.0
+      peak: -1.0
+      right: 0.0
+
+    Z:
+      left: -1.0
+      peak: 0.0
+      right: 1.0
+
+    PS:
+      left: 0.0
+      peak: 1.0
+      right: 2.0
+
+    PB:
+      left: 1.0
+      peak: 2.0
+      right: 3.0
+
+  output_labels:
+    - NB
+    - NM
+    - NS
+    - Z
+    - PS
+    - PM
+    - PB
+
+  output_membership:
+    NB:
+      left: -3.0
+      peak: -3.0
+      right: -2.0
+
+    NM:
+      left: -3.0
+      peak: -2.0
+      right: -1.0
+
+    NS:
+      left: -2.0
+      peak: -1.0
+      right: 0.0
+
+    Z:
+      left: -1.0
+      peak: 0.0
+      right: 1.0
+
+    PS:
+      left: 0.0
+      peak: 1.0
+      right: 2.0
+
+    PM:
+      left: 1.0
+      peak: 2.0
+      right: 3.0
+
+    PB:
+      left: 2.0
+      peak: 3.0
+      right: 3.0
+
+  controller_inputs:
+    error:
+      actual_min: -1.0
+      actual_max: 1.0
+      scaled_min: -3.0
+      scaled_max: 3.0
+
+    error_rate:
+      actual_min: -1.0
+      actual_max: 1.0
+      scaled_min: -3.0
+      scaled_max: 3.0
+
+  controller_output:
+    actual_min: -1.0
+    actual_max: 1.0
+    scaled_min: -3.0
+    scaled_max: 3.0
+
+  scaling:
+    error_scale: 1.0
+    error_rate_scale: 1.0
+    output_scale: 1.0
+
+  inference:
+    and_operator: min
+    aggregation: max
+    defuzzification: height
+
+  rules:
+    NB:
+      NB: NM
+      NS: NS
+      Z: Z
+      PS: PS
+      PB: PM
+
+    NS:
+      NB: NB
+      NS: NM
+      Z: NS
+      PS: Z
+      PB: PS
+
+    Z:
+      NB: NB
+      NS: NB
+      Z: NM
+      PS: NS
+      PB: Z
+
+    PS:
+      NB: NB
+      NS: NB
+      Z: NB
+      PS: NM
+      PB: NS
+
+    PB:
+      NB: NB
+      NS: NB
+      Z: NB
+      PS: NB
+      PB: NM
+
+  controller:
+    control_rate: 30.0
+    error_rate_limit: 1.0
+    output_limit: 1.0
+    minimum_command: 0.01
+
+  joints:
+    joint1:
+      max_effort: 60.0
+      max_velocity: 2.0
+      lower_limit: -3.14159265359
+      upper_limit: 3.14159265359
+      position_tolerance: 0.03
+
+    joint2:
+      max_effort: 60.0
+      max_velocity: 2.0
+      lower_limit: -3.14159265359
+      upper_limit: 3.14159265359
+      position_tolerance: 0.03
+
+    joint3:
+      max_effort: 60.0
+      max_velocity: 2.0
+      lower_limit: -3.14159265359
+      upper_limit: 3.14159265359
+      position_tolerance: 0.03
