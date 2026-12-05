@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<!-- Stage 3: starts Gazebo, spawns the arm, loads the 4 controllers. -->
+<launch>
+  <arg name="paused"  default="false"/>
+  <arg name="gui"     default="true"/>
+
+  <!-- 1. robot_description from the xacro -->
+  <param name="robot_description"
+         command="$(find xacro)/xacro $(find arm_3dof_pkg)/urdf/arm_3dof.xacro"/>
+
+  <!-- 2. Gazebo (empty world) -->
+  <include file="$(find gazebo_ros)/launch/empty_world.launch">
+    <arg name="paused"       value="$(arg paused)"/>
+    <arg name="use_sim_time" value="true"/>
+    <arg name="gui"          value="$(arg gui)"/>
+  </include>
+
+  <!-- 3. Spawn the robot (base is fixed to "world" in the xacro) -->
+  <node name="spawn_arm" pkg="gazebo_ros" type="spawn_model"
+        args="-urdf -model arm_3dof -param robot_description" respawn="false" output="screen"/>
+
+  <!-- 4. Controllers config -->
+  <rosparam file="$(find arm_3dof_pkg)/config/controllers.yaml" command="load"/>
+
+  <!-- 5. Start the 4 controllers (3 effort + joint_state) -->
+  <node name="controller_spawner" pkg="controller_manager" type="spawner"
+        respawn="false" output="screen" ns="/arm_3dof"
+        args="joint_state_controller
+              joint1_effort_controller
+              joint2_effort_controller
+              joint3_effort_controller"/>
+
+  <!-- 6. TF from joint_states -->
+  <node name="robot_state_publisher" pkg="robot_state_publisher" type="robot_state_publisher">
+    <remap from="joint_states" to="/arm_3dof/joint_states"/>
+  </node>
+</launch>
