@@ -1,0 +1,14 @@
+# Named poses for the 3-DOF arm.
+# Units: radians. Order of each list: [joint1, joint2, joint3]
+# Joint limits (from arm_3dof.xacro, Person 2): +/- 3.14159 rad for all joints.
+# Zero pose = arm pointing straight up (links along +Z).
+# joint1 turns about Z, joint2 and joint3 pitch about Y (positive = lean toward +X).
+#
+# Loaded WITHOUT a namespace:
+#   <rosparam command="load" file="$(find arm_3dof_pkg)/config/poses.yaml"/>
+# Result on the Parameter Server: /poses/home, /poses/pick, /poses/place
+# Read in Python:  rospy.get_param("/poses/" + pose_name)
+poses:
+  home:  [0.0,  0.0,  0.0]
+  pick:  [0.0,  1.2,  0.8]
+  place: [-0.8, 1.0,  0.5]
