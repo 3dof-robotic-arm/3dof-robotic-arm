@@ -1,0 +1,203 @@
+fuzzy:
+  labels:
+    - NB
+    - NS
+    - Z
+    - PS
+    - PB
+
+  output_labels:
+    - NB
+    - NM
+    - NS
+    - Z
+    - PS
+    - PM
+    - PB
+
+  scaled_range:
+    min: -3.0
+    max: 3.0
+
+  input_membership:
+    error:
+      NB:
+        left: -3.0
+        peak: -2.0
+        right: -1.0
+      NS:
+        left: -2.0
+        peak: -1.0
+        right: 0.0
+      Z:
+        left: -1.0
+        peak: 0.0
+        right: 1.0
+      PS:
+        left: 0.0
+        peak: 1.0
+        right: 2.0
+      PB:
+        left: 1.0
+        peak: 2.0
+        right: 3.0
+
+    error_rate:
+      NB:
+        left: -3.0
+        peak: -2.0
+        right: -1.0
+      NS:
+        left: -2.0
+        peak: -1.0
+        right: 0.0
+      Z:
+        left: -1.0
+        peak: 0.0
+        right: 1.0
+      PS:
+        left: 0.0
+        peak: 1.0
+        right: 2.0
+      PB:
+        left: 1.0
+        peak: 2.0
+        right: 3.0
+
+  output_membership:
+    NB:
+      left: -3.0
+      peak: -3.0
+      right: -2.0
+    NM:
+      left: -3.0
+      peak: -2.0
+      right: -1.0
+    NS:
+      left: -2.0
+      peak: -1.0
+      right: 0.0
+    Z:
+      left: -1.0
+      peak: 0.0
+      right: 1.0
+    PS:
+      left: 0.0
+      peak: 1.0
+      right: 2.0
+    PM:
+      left: 1.0
+      peak: 2.0
+      right: 3.0
+    PB:
+      left: 2.0
+      peak: 3.0
+      right: 3.0
+
+  output_centers:
+    NB: -3.0
+    NM: -2.0
+    NS: -1.0
+    Z: 0.0
+    PS: 1.0
+    PM: 2.0
+    PB: 3.0
+
+  scaling:
+    error:
+      actual_min: -3.14159265359
+      actual_max: 3.14159265359
+      scaled_min: -3.0
+      scaled_max: 3.0
+
+    error_rate:
+      actual_min: -2.0
+      actual_max: 2.0
+      scaled_min: -3.0
+      scaled_max: 3.0
+
+    output:
+      scaled_min: -3.0
+      scaled_max: 3.0
+      normalized_min: -1.0
+      normalized_max: 1.0
+
+  inference:
+    and_operator: min
+    aggregation: max
+    defuzzification: height
+
+  rules:
+    # Rows: error_rate
+    # Columns: error
+    # Access: rules[error_rate_label][error_label]
+
+    NB:
+      NB: NB
+      NS: NB
+      Z: NM
+      PS: NS
+      PB: Z
+
+    NS:
+      NB: NB
+      NS: NM
+      Z: NS
+      PS: Z
+      PB: PS
+
+    Z:
+      NB: NM
+      NS: NS
+      Z: Z
+      PS: PS
+      PB: PM
+
+    PS:
+      NB: NS
+      NS: Z
+      Z: PS
+      PS: PM
+      PB: PB
+
+    PB:
+      NB: Z
+      NS: PS
+      Z: PM
+      PS: PB
+      PB: PB
+
+  controller:
+    update_rate_hz: 100
+    position_tolerance_rad: 0.03
+    error_rate_limit_rad_s: 2.0
+    normalized_output_limit: 1.0
+    minimum_effort_ratio: 0.01
+
+  joints:
+    joint1:
+      effort_limit: 60.0
+      velocity_limit: 2.0
+      lower_limit_rad: -3.14159265359
+      upper_limit_rad: 3.14159265359
+      effort_scale: 20.0
+
+    joint2:
+      effort_limit: 60.0
+      velocity_limit: 2.0
+      lower_limit_rad: -3.14159265359
+      upper_limit_rad: 3.14159265359
+      effort_scale: 20.0
+
+    joint3:
+      effort_limit: 60.0
+      velocity_limit: 2.0
+      lower_limit_rad: -3.14159265359
+      upper_limit_rad: 3.14159265359
+      effort_scale: 20.0
+
+  signals:
+    error_definition: target_position - actual_position
+    error_rate_definition: (error - previous_error) / dt
+    output_definition: normalized_joint_effort
+    effort_definition: fuzzy_output_ratio * effort_scale

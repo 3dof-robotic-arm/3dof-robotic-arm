@@ -1,0 +1,86 @@
+<?xml version="1.0"?>
+
+<launch>
+
+  <arg name="gui" default="true"/>
+  <arg name="commander" default="true"/>
+
+  <!-- Robot Description -->
+  <param name="robot_description"
+         command="$(find xacro)/xacro
+         $(find arm_3dof_pkg)/urdf/arm_3dof.xacro"/>
+
+  <!-- Load Configuration -->
+  <rosparam command="load"
+      file="$(find arm_3dof_pkg)/config/controllers.yaml"/>
+
+  <rosparam command="load"
+      file="$(find arm_3dof_pkg)/config/poses.yaml"/>
+
+  <rosparam command="load"
+      file="$(find arm_3dof_pkg)/config/fuzzy_config.yaml"/>
+
+  <!-- Start Gazebo -->
+  <include file="$(find gazebo_ros)/launch/empty_world.launch">
+    <arg name="gui" value="$(arg gui)"/>
+    <arg name="paused" value="false"/>
+    <arg name="use_sim_time" value="true"/>
+  </include>
+
+  <!-- Spawn Robot -->
+  <node pkg="gazebo_ros"
+        type="spawn_model"
+        name="spawn_arm"
+        args="-urdf -model arm_3dof -param robot_description"
+        output="screen"/>
+
+  <!-- Start Joint Controllers -->
+  <node pkg="controller_manager"
+        type="spawner"
+        name="controller_spawner"
+        ns="/arm_3dof"
+        args="joint_state_controller
+              joint1_effort_controller
+              joint2_effort_controller
+              joint3_effort_controller"
+        output="screen"/>
+
+  <!-- Robot State Publisher -->
+  <node pkg="robot_state_publisher"
+        type="robot_state_publisher"
+        name="robot_state_publisher">
+
+    <remap from="joint_states"
+           to="/arm_3dof/joint_states"/>
+  </node>
+
+  <!-- Main Fuzzy Controller -->
+  <node pkg="arm_3dof_pkg"
+        type="arm_controller_node.py"
+        name="arm_controller"
+        output="screen"
+        required="true">
+
+    <param name="controller_ns" value="/arm_3dof"/>
+    <param name="joint_states_topic"
+           value="/arm_3dof/joint_states"/>
+    <param name="poses_param" value="/poses"/>
+    <param name="fuzzy_param" value="/fuzzy"/>
+    <param name="move_timeout" value="20.0"/>
+
+  </node>
+
+  <!-- Interactive User Commander -->
+  <node pkg="arm_3dof_pkg"
+        type="user_commander_node.py"
+        name="user_commander"
+        if="$(arg commander)"
+        launch-prefix="xterm -hold -e"
+        output="screen">
+
+    <param name="service_name" value="/move_to_pose"/>
+    <param name="wait_timeout" value="60.0"/>
+
+  </node>
+
+</launch>
