@@ -41,7 +41,12 @@ def _fake_modules():
     return mods
 
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), os.pardir, "scripts"))
+sys.path.insert(0, os.path.join(
+    os.path.dirname(__file__),
+    os.pardir,
+    "arm_3dof_pkg",
+    "scripts"
+))
 with mock.patch.dict(sys.modules, _fake_modules()):
     import user_commander_node as node
 
