@@ -31,8 +31,13 @@ catkin_package(
 
 include_directories(${catkin_INCLUDE_DIRS})
 
-## Install Python scripts (only if they exist, so the build works at any stage)
-file(GLOB ARM_PY_SCRIPTS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/*.py)
+## Install Python scripts (only if they exist, so the build works at any stage).
+## The team keeps the ROS nodes in scripts/ at the repository root as well as
+## optionally in the package itself, so pick up both locations.
+file(GLOB ARM_PY_SCRIPTS
+  ${CMAKE_CURRENT_SOURCE_DIR}/scripts/*.py
+  ${CMAKE_CURRENT_SOURCE_DIR}/../scripts/*.py
+)
 if(ARM_PY_SCRIPTS)
   catkin_install_python(
     PROGRAMS ${ARM_PY_SCRIPTS}
