@@ -1,0 +1,7 @@
+# Service: /move_to_pose
+# Request: name of the target pose ("home", "pick", "place")
+string pose_name
+---
+# Response: success only after reaching is verified by joint feedback
+bool success
+string message
