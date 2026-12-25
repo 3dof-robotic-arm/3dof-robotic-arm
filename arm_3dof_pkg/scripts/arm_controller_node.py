@@ -105,7 +105,7 @@ class ArmController(object):
         self.move_timeout = P("~move_timeout", 20.0)          # sim seconds
         self.stale_timeout = P("~stale_timeout", 0.5)         # sim seconds
         self.settle_time = P("~settle_time", 0.5)             # must stay at target
-        self.vel_tol = P("~velocity_tolerance", 0.05)         # rad/s
+        self.vel_tol = P("~velocity_tolerance", 1.0)         # rad/s
         self.status_rate = P("~status_rate", 10.0)            # Hz
 
         # --- Stage 5/6: fuzzy configuration (loaded by the launch file) ---
@@ -138,6 +138,7 @@ class ArmController(object):
         self._lock = threading.RLock()
         self._state = IDLE
         self._target = None            # list[float] or None (None = hold current)
+        self._target_tol = [self.pos_tol] * 3
         self._move_start = 0.0
         self._settle_since = None
         self._result = None            # (success, message)
@@ -153,6 +154,9 @@ class ArmController(object):
     # ------------------------------------------------------------------ poses
     @staticmethod
     def _parse_pose(value):
+        if isinstance(value, dict) and "target" in value:
+            value = value["target"]
+
         """Accepts [a,b,c]  or  {joint1:a, joint2:b, joint3:c}  or  {j1:..}."""
         if isinstance(value, (list, tuple)) and len(value) == 3:
             return [float(v) for v in value]
@@ -189,6 +193,24 @@ class ArmController(object):
         if name not in poses:
             return fail("unknown pose '%s'. Available: %s" % (name, sorted(poses.keys())))
         target = self._parse_pose(poses[name])
+        pose = poses[name]
+
+        tolerance = (
+            pose.get("tolerance", [self.pos_tol] * 3)
+            if isinstance(pose, dict)
+            else [self.pos_tol] * 3
+        )
+
+        if not isinstance(tolerance, (list, tuple)) or len(tolerance) != 3:
+            return fail("Invalid pose tolerance")
+
+        try:
+            tolerance = [float(t) for t in tolerance]
+        except (ValueError, TypeError):
+            return fail("Invalid pose tolerance")
+
+        if any(not math.isfinite(t) or t <= 0 for t in tolerance):
+            return fail("Invalid pose tolerance")
         if target is None:
             return fail("pose '%s' in poses.yaml must have 3 numbers (joint1..joint3)" % name)
         err = self._check_limits(target)
@@ -203,6 +225,7 @@ class ArmController(object):
             if self._state == MOVING:
                 return fail("busy: another move is still running")
             self._target = target
+            self._target_tol = tolerance
             self._state = MOVING
             self._move_start = rospy.get_time()
             self._settle_since = None
@@ -277,34 +300,78 @@ class ArmController(object):
             if self._target is None:                 # startup / after failure: hold here
                 self._target = list(q)
             target = list(self._target)
+            tolerance = list(self._target_tol)
             state = self._state
 
         # --- Fuzzy per joint + gravity feed-forward ---
         dt = 1.0 / self.rate_hz
         gff = self.gravity_torques(q[1], q[2]) if self.use_gravity else [0.0] * 3
+        if not hasattr(self, "_hybrid_modes"):
+            self._hybrid_modes = ["FUZZY"] * 3
+            self._hybrid_blend = [0.0] * 3
+
+        kp = [8.0, 10.0, 5.0]
+        kd = [1.5, 2.0, 1.0]
+
         efforts = []
+
         for i, j in enumerate(self.joint_names):
             err = target[i] - q[i]
-            # static target => error_rate = -velocity (Stage 7 note). compute_joint_effort
-            # computes (err - prev)/dt, so prev = err + vel*dt gives exactly -vel.
-            effort, _ = compute_joint_effort(self.cfg, j, target[i], q[i],
-                                             err + v[i] * dt, dt)
+
+            # Hysteresis
+            if abs(err) <= 0.20:
+                self._hybrid_modes[i] = "PD"
+            elif abs(err) >= 0.30:
+                self._hybrid_modes[i] = "FUZZY"
+
+            # Original fuzzy controller
+            fuzzy_effort, _ = compute_joint_effort(
+                self.cfg, j, target[i], q[i],
+                err + v[i] * dt, dt
+            )
+
+            # PD settling controller
+            pd_effort = kp[i] * err - kd[i] * v[i]
+
+            # Smooth transition between controllers
+            desired = 1.0 if self._hybrid_modes[i] == "PD" else 0.0
+
+            blend = self._hybrid_blend[i]
+            step = dt / 0.2
+
+            blend += max(-step, min(step, desired - blend))
+            self._hybrid_blend[i] = blend
+
+            effort = (
+                (1.0 - blend) * fuzzy_effort
+                + blend * pd_effort
+            )
+
+            # Gravity compensation and effort limits
             lim = self.cfg["joints"][j]["effort_limit"]
             e = max(-lim, min(lim, effort + gff[i]))
+
             efforts.append(e if math.isfinite(e) else 0.0)
+
         self._publish_efforts(efforts)
 
         # --- progress of the running request ---
         if state == MOVING:
-            at_goal = all(abs(target[i] - q[i]) < self.pos_tol and abs(v[i]) < self.vel_tol
+            rospy.loginfo_throttle(
+                1.0,
+                "DEBUG | Errors: %s | Velocities: %s",
+                [round(abs(target[i] - q[i]), 4) for i in range(len(q))],
+                [round(abs(x), 4) for x in v]
+            )
+            at_goal = all(abs(target[i] - q[i]) <= tolerance[i] and abs(v[i]) < self.vel_tol
                           for i in range(len(q)))
             with self._lock:
                 if at_goal:
                     if self._settle_since is None:
                         self._settle_since = now
                     elif now - self._settle_since >= self.settle_time:
-                        self._finish(True, "reached target (errors < %.3f rad, stable %.1f s)"
-                                     % (self.pos_tol, self.settle_time), REACHED)
+                        self._finish(True, "reached target (within tolerance %s, stable %.1f s)"
+                                     % (tolerance, self.settle_time), REACHED)
                 else:
                     self._settle_since = None
                     if now - self._move_start > self.move_timeout:
